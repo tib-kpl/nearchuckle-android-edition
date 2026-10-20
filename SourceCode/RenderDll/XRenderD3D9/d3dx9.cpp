@@ -521,9 +521,9 @@ D3DXVECTOR3* D3DXVec3Project(D3DXVECTOR3 *pOut, const D3DXVECTOR3 *pV,
    D3DXMATRIX m;
 
    D3DXMatrixIdentity(&m);
-   if (pWorld) D3DXMatrixMultiply(&m, &m, pWorld);
-   if (pView) D3DXMatrixMultiply(&m, &m, pView);
-   if (pProjection) D3DXMatrixMultiply(&m, &m, pProjection);
+   if (pWorld) D3DXMatrixMultiply(&m, &m, (D3DXMATRIX *)pWorld);
+   if (pView) D3DXMatrixMultiply(&m, &m, (D3DXMATRIX *)pView);
+   if (pProjection) D3DXMatrixMultiply(&m, &m, (D3DXMATRIX *)pProjection);
 
    D3DXVec3TransformCoord(pOut, pV, &m);
 

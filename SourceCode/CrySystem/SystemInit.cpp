@@ -11,6 +11,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "AndroidRenderer.h"
 #include "System.h"
 #include "CryLibrary.h"
 
@@ -498,7 +499,7 @@ bool CSystem::InitRenderer(WIN_HINSTANCE hinst, WIN_HWND hwnd,const char *szCmdL
 		}
 	}
 #elif defined(__ANDROID__)
-	m_rDriver->Set("OpenGL");
+	m_rDriver->Set(AndroidRendererDriver());
 #endif
 
 	CryLogAlways("InitRenderer: driver='%s', resolution=%dx%d", m_rDriver->GetString(), m_rWidth->GetIVal(), m_rHeight->GetIVal());
@@ -1288,7 +1289,10 @@ bool CSystem::Init( const SSystemInitParams &params )
 		LoadConfiguration("android_settings.cfg");
 		bAndroidSettings = true;
 	}
-	if (m_rDriver) m_rDriver->Set("OpenGL");
+	// the renderer is the launcher's choice: Direct3D 9 through DXVK (Vulkan) when FC_RENDERER is
+	// "d3d9", otherwise OpenGL (GL4ES or Zink)
+	CryLogAlways("Android: renderer %s", AndroidRendererDriver());
+	if (m_rDriver) m_rDriver->Set(AndroidRendererDriver());
 	if (!bAndroidSettings)
 	{
 		if (ICVar* cvNoPS20 = m_pConsole->GetCVar("r_NoPS20")) cvNoPS20->Set(0);

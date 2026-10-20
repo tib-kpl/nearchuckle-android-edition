@@ -600,9 +600,13 @@ int CTriMesh::GetUnprojectionCandidates(int iop,const contact *pcontact, primiti
 
 	if ((iFeature & 0x60)!=0) { // if feature is not vertex, but is very close to one, change it to vertex
 		for(i=0;i<3 && (ptri->pt[i]-pcontact->pt).len2()>sqr(m_minVtxDist);i++);
-		if (i<3) 
+		if (i<3)
 			iFeature = 0x80 | i;
 	}
+	// Defensive: a vertex or an edge of a triangle is 0..2; a larger one (a contact from another
+	// geometry) would index inc_mod3/dec_mod3 and the triangle's points out of bounds
+	if ((iFeature & 0x60)!=0x40 && (iFeature & 0x1F)>2)
+		return 0;
 
 	switch (iFeature & 0x60) {
 		case 0x00: { // vertex - return triangle fan around it (except the previous contacting triangle)

@@ -8,6 +8,7 @@ A complete, optimized and stable port of the cult game **Far Cry (CryEngine 1)**
 
 ### 1. Modern Android Launcher (`LauncherActivity`)
 - **Game folder selection**: automatic detection and a convenient folder browser dialog. Supports the original game archives (`FCData`, `Levels` and `.pak` files).
+- **Vulkan renderer (Direct3D 9 through DXVK)**: the game's PC Direct3D 9 renderer (`libXRenderD3D9.so`) drawn on Vulkan by DXVK 2.7.1 built for Android (`libdxvk_d3d9.so`, with `buildscripts/patches/dxvk_android.patch`). It needs a Turnip driver and the Direct3D 9 shaders compiled on PC (`FCData/D3D9_Shaders_*.pak`, offered for download by the launcher when they are missing). The engine picks it from `FC_RENDERER=d3d9` (`CryCommon/AndroidRenderer.h`).
 - **Graphics stack (gl4es / Mesa Zink)**: translates the classic desktop OpenGL 1.4-2.1 pipeline and assembly shaders (`GL_ARB_vertex_program`, `GL_ARB_fragment_program`) to native OpenGL ES 2.0/3.0 through the built-in `gl4es` translator, with Mesa Zink (OpenGL over Vulkan) support for the best performance on mobile GPUs (Adreno / Mali).
 - **Custom Turnip driver support (AdrenoTools)**:
   - Install custom Turnip Vulkan drivers straight from `.zip` archives through the file manager.
@@ -171,6 +172,7 @@ A touch interface designed specifically for Far Cry, with two sticks and buttons
 - JDK 17
 - CMake 3.22+
 - Ninja / Make
+- Meson, pkg-config and glslang (`glslangValidator`) for DXVK, the Vulkan renderer (`pipx install meson`, `apt install glslang-tools pkg-config`)
 
 ### Quick build with the script
 ```bash

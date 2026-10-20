@@ -11,6 +11,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
+#include "AndroidRenderer.h"
 
 #include "Game.h"
 #include "XNetwork.h"
@@ -882,7 +883,7 @@ bool CXGame::LoadFromStream(CStream &stm, bool isdemo)
 	if (ICVar* pVar = m_pSystem->GetIConsole()->GetCVar("r_Fullscreen"))
 		pVar->Set(1);
 	if (ICVar* pVar = m_pSystem->GetIConsole()->GetCVar("r_Driver"))
-		pVar->Set("OpenGL");
+		pVar->Set(AndroidRendererDriver());
 #endif
 
   if(m_pSystem->GetISoundSystem())
@@ -2052,7 +2053,7 @@ bool CXGame::LoadFromStream_RELEASEVERSION(CStream &stm, bool isdemo, CScriptObj
 	if (ICVar* pVar = m_pSystem->GetIConsole()->GetCVar("r_Fullscreen"))
 		pVar->Set(1);
 	if (ICVar* pVar = m_pSystem->GetIConsole()->GetCVar("r_Driver"))
-		pVar->Set("OpenGL");
+		pVar->Set(AndroidRendererDriver());
 #endif
 
   if(m_pSystem->GetISoundSystem())
@@ -2653,7 +2654,7 @@ bool CXGame::LoadFromStream_PATCH_1(CStream &stm, bool isdemo, CScriptObjectStre
 	if (ICVar* pVar = m_pSystem->GetIConsole()->GetCVar("r_Fullscreen"))
 		pVar->Set(1);
 	if (ICVar* pVar = m_pSystem->GetIConsole()->GetCVar("r_Driver"))
-		pVar->Set("OpenGL");
+		pVar->Set(AndroidRendererDriver());
 #endif
 
 	if(m_pSystem->GetISoundSystem())

@@ -21,8 +21,11 @@
 
     <!-- Graphics Section -->
     <string name="section_graphics">Graphics &amp; Renderer</string>
-    <string name="switch_use_zink">Mesa Zink renderer (OpenGL on Vulkan, experimental)</string>
-    <string name="desc_use_zink">Off: GL4ES (OpenGL on OpenGL ES). On: Mesa draws the game on Vulkan, with the GPU driver chosen below (system or Turnip). renderer.txt in the game folder says what was used.</string>
+    <string name="label_renderer">Renderer</string>
+    <string name="renderer_gl4es">GL4ES (OpenGL on OpenGL ES)</string>
+    <string name="renderer_zink">Mesa Zink (OpenGL on Vulkan)</string>
+    <string name="renderer_dxvk">Vulkan: Direct3D 9 through DXVK (recommended, with Turnip)</string>
+    <string name="desc_renderer">Vulkan (DXVK) draws the game with its PC Direct3D 9 renderer, the most faithful picture. It needs a Turnip driver (chosen above) and the Direct3D 9 shaders (shader download button). GL4ES and Zink use the OpenGL renderer. renderer.txt in the game folder says what was used.</string>
     <string name="label_resolution">Screen Resolution:</string>
     <string name="label_fov">Field of View (FOV): %d°</string>
     <string name="switch_devmode">Developer Mode (-DEVMODE)</string>
@@ -90,13 +93,13 @@
     <string name="toast_driver_removed">Driver removed</string>
 
     <!-- Shaders Download -->
-    <string name="btn_download_shaders">Download GL Shaders (Shader Cache)</string>
-    <string name="desc_download_shaders">Download OpenGL shader cache (GL_Shaders_20260517.pak) to fix graphical glitches</string>
-    <string name="dialog_shaders_downloading">Downloading GL shaders...</string>
-    <string name="dialog_shaders_success">GL shaders successfully downloaded and installed to FCData!</string>
+    <string name="btn_download_shaders">Download the shaders (OpenGL and Direct3D 9)</string>
+    <string name="desc_download_shaders">The compiled shaders of both renderers, from the NearChuckle project: GL_Shaders_20260517.pak for OpenGL, the three D3D9_Shaders packs for Vulkan (DXVK), into FCData</string>
+    <string name="dialog_shaders_downloading">Downloading the shaders…</string>
+    <string name="dialog_shaders_success">The shaders are downloaded and installed in FCData!</string>
     <string name="dialog_shaders_failed">Error downloading shaders: </string>
     <string name="dialog_shaders_downloaded_title">Shaders downloaded</string>
-    <string name="dialog_shaders_exists_prompt">Shader file already exists (%d KB). Download and replace?</string>
+    <string name="dialog_shaders_exists_prompt">All the shader packs are already there. Download and replace them?</string>
     <string name="toast_specify_game_path_first">Specify Far Cry game path first!</string>
     <string name="error_no_game_folder">No game folder</string>
 
@@ -204,4 +207,10 @@
     <string name="dialog_reset_game_settings">The settings saved by the game options menu are removed: the next start uses the defaults.</string>
     <string name="toast_game_settings_reset">Game settings reset</string>
     <string name="toast_game_settings_not_reset">Could not remove android_settings.cfg</string>
+    <string name="dialog_dxvk_shaders_title">Direct3D 9 shaders missing</string>
+    <string name="dialog_dxvk_shaders_msg">The Vulkan (DXVK) renderer needs the Direct3D 9 shaders compiled on PC (about 2.5 MB, three packs in FCData). Download them now?</string>
+    <string name="btn_download">Download</string>
+    <string name="dialog_dxvk_driver_title">No Turnip driver</string>
+    <string name="dialog_dxvk_driver_msg">The Vulkan (DXVK) renderer needs a Turnip driver: the device\'s own Vulkan driver lacks features DXVK requires (DXT textures), and the game would not start. Install and choose a Turnip driver above, or start anyway.</string>
+    <string name="btn_launch_anyway">Start anyway</string>
 </resources>

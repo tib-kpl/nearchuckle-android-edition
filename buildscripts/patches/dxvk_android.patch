@@ -1,0 +1,270 @@
+diff --git a/meson.build b/meson.build
+index 780d7aa8..bfb08a4e 100644
+--- a/meson.build
++++ b/meson.build
+@@ -137,6 +137,10 @@ else
+     dxvk_version += [ padded ]
+   endforeach
+   dxvk_so_version = {'version': dxvk_abi_version + '.' + dxvk_version[0] + dxvk_version[1] + dxvk_version[2]}
++  if platform == 'android'
++    # an APK carries lib<name>.so files only, loaded by that name
++    dxvk_so_version = {}
++  endif
+ 
+   wrc           = find_program('touch')
+   wrc_generator = generator(wrc, output : [ '@BASENAME@_ignored.h' ], arguments : [ '@OUTPUT@' ] )
+diff --git a/src/dxvk/dxvk_presenter.cpp b/src/dxvk/dxvk_presenter.cpp
+index 76de00f6..2220cde0 100644
+--- a/src/dxvk/dxvk_presenter.cpp
++++ b/src/dxvk/dxvk_presenter.cpp
+@@ -104,6 +104,12 @@ namespace dxvk {
+         sync.acquire, VK_NULL_HANDLE, &m_imageIndex);
+     }
+ 
++#ifdef __ANDROID__
++    // (suboptimal on Android: the compositor turns the picture to the panel's orientation itself)
++    if (m_acquireStatus == VK_SUBOPTIMAL_KHR)
++      m_acquireStatus = VK_SUCCESS;
++#endif
++
+     // This is a normal occurence, but may be useful for
+     // debugging purposes in case WSI goes wrong somehow.
+     if (m_acquireStatus != VK_SUCCESS && m_swapchain)
+@@ -200,6 +206,11 @@ namespace dxvk {
+     VkResult status = m_vkd->vkQueuePresentKHR(
+       m_device->queues().graphics.queueHandle, &info);
+ 
++#ifdef __ANDROID__
++    if (status == VK_SUBOPTIMAL_KHR)
++      status = VK_SUCCESS;
++#endif
++
+     // Maintain valid state if presentation succeeded, even if we want to
+     // recreate the swapchain. Spec says that 'queue' operations, i.e. the
+     // semaphore and fence signals, still happen if present fails with
+@@ -239,6 +250,11 @@ namespace dxvk {
+       m_acquireStatus = m_vkd->vkAcquireNextImageKHR(m_vkd->device(),
+         m_swapchain, std::numeric_limits<uint64_t>::max(),
+         nextSync.acquire, VK_NULL_HANDLE, &m_imageIndex);
++
++#ifdef __ANDROID__
++      if (m_acquireStatus == VK_SUBOPTIMAL_KHR)
++        m_acquireStatus = VK_SUCCESS;
++#endif
+     }
+ 
+     // Recreate the swapchain on the next acquire, even if we get suboptimal.
+diff --git a/src/vulkan/vulkan_loader.cpp b/src/vulkan/vulkan_loader.cpp
+index f9d1e98d..f10ecc09 100644
+--- a/src/vulkan/vulkan_loader.cpp
++++ b/src/vulkan/vulkan_loader.cpp
+@@ -1,5 +1,10 @@
+ #include <tuple>
+ 
++#ifdef __ANDROID__
++#include <cstdlib>
++#include <dlfcn.h>
++#endif
++
+ #include "vulkan_loader.h"
+ 
+ #include "../util/log/log.h"
+@@ -10,6 +15,22 @@
+ namespace dxvk::vk {
+ 
+   static std::pair<HMODULE, PFN_vkGetInstanceProcAddr> loadVulkanLibrary() {
++#ifdef __ANDROID__
++    // A Vulkan driver the app already opened (a Turnip driver through adrenotools): its handle,
++    // in hexadecimal, in VULKAN_PTR. It is not ours to close, so no library is returned with it.
++    if (const char* ptr = getenv("VULKAN_PTR")) {
++      void* handle = reinterpret_cast<void*>(strtoull(ptr, nullptr, 16));
++      auto proc = handle ? dlsym(handle, "vkGetInstanceProcAddr") : nullptr;
++
++      if (proc) {
++        Logger::info(str::format("Vulkan: Found vkGetInstanceProcAddr in VULKAN_PTR @ 0x", std::hex, reinterpret_cast<uintptr_t>(proc)));
++        return std::make_pair(HMODULE(nullptr), reinterpret_cast<PFN_vkGetInstanceProcAddr>(proc));
++      }
++
++      Logger::warn("Vulkan: VULKAN_PTR has no vkGetInstanceProcAddr, using the system driver");
++    }
++#endif
++
+     static const std::array<const char*, 2> dllNames = {{
+ #ifdef _WIN32
+       "winevulkan.dll",
+diff --git a/src/wsi/sdl3/wsi_monitor_sdl3.cpp b/src/wsi/sdl3/wsi_monitor_sdl3.cpp
+index f5688478..30ece373 100644
+--- a/src/wsi/sdl3/wsi_monitor_sdl3.cpp
++++ b/src/wsi/sdl3/wsi_monitor_sdl3.cpp
+@@ -87,6 +87,43 @@ namespace dxvk::wsi {
+     if (!displayId)
+       return false;
+ 
++#ifdef __ANDROID__
++    // SDL gives no fullscreen modes on Android: the screen's own mode, then the usual smaller
++    // 16:9 and 4:3 ones (the picture is scaled to the window when it is presented)
++    {
++      auto* desktop = SDL_GetDesktopDisplayMode(displayId);
++
++      if (!desktop)
++        return false;
++
++      int w = std::max(desktop->w, desktop->h);
++      int h = std::min(desktop->w, desktop->h);
++      static const int sizes[][2] = {
++        { 0, 0 }, { 2560, 1440 }, { 1920, 1080 }, { 1600, 900 }, { 1280, 720 }, { 960, 540 },
++        { 1600, 1200 }, { 1280, 960 }, { 1024, 768 }, { 800, 600 }, { 640, 480 } };
++      uint32_t found = 0;
++
++      for (const auto& size : sizes) {
++        int mw = size[0] ? size[0] : w;
++        int mh = size[0] ? size[1] : h;
++
++        // (the screen's size is the first one, given once)
++        if ((size[0] && mw == w && mh == h) || mw > w || mh > h)
++          continue;
++
++        if (found++ == ModeNumber) {
++          SDL_DisplayMode mode = *desktop;
++          mode.w = mw;
++          mode.h = mh;
++          convertMode(mode, pMode);
++          return true;
++        }
++      }
++
++      return false;
++    }
++#endif
++
+     int count = 0;
+     auto* modes = SDL_GetFullscreenDisplayModes(displayId, &count);
+ 
+diff --git a/src/wsi/sdl3/wsi_platform_sdl3.cpp b/src/wsi/sdl3/wsi_platform_sdl3.cpp
+index 9975cdac..fe980596 100644
+--- a/src/wsi/sdl3/wsi_platform_sdl3.cpp
++++ b/src/wsi/sdl3/wsi_platform_sdl3.cpp
+@@ -15,6 +15,8 @@ namespace dxvk::wsi {
+         "SDL3.dll"
+ #elif defined(__APPLE__)
+         "libSDL3.0.dylib"
++#elif defined(__ANDROID__)
++        "libSDL3.so"
+ #else
+         "libSDL3.so.0"
+ #endif
+@@ -41,6 +43,11 @@ namespace dxvk::wsi {
+   }
+ 
+   std::vector<const char *> Sdl3WsiDriver::getInstanceExtensions() {
++#ifdef __ANDROID__
++    // The surface is made here from the window's ANativeWindow (see createSurface): SDL's Vulkan
++    // library, the system one, is not the driver DXVK may use (a Turnip driver)
++    return { VK_KHR_SURFACE_EXTENSION_NAME, "VK_KHR_android_surface" };
++#endif
+     if (!SDL_Vulkan_LoadLibrary(nullptr))
+       throw DxvkError(str::format("SDL3 WSI: Failed to load Vulkan library: ", SDL_GetError()));
+ 
+diff --git a/src/wsi/sdl3/wsi_platform_sdl3.h b/src/wsi/sdl3/wsi_platform_sdl3.h
+index 5a8ede2b..0e01fbd1 100644
+--- a/src/wsi/sdl3/wsi_platform_sdl3.h
++++ b/src/wsi/sdl3/wsi_platform_sdl3.h
+@@ -34,6 +34,12 @@ namespace dxvk::wsi {
+       // BPP should always be a power of two
+       // to match Windows behaviour of including padding.
+       pMode->bitsPerPixel   = (uint32_t(-1) >> bit::lzcnt(uint32_t(SDL_BITSPERPIXEL(mode.format) - 1u))) + 1u;
++#ifdef __ANDROID__
++      // (Android's window says RGB565; the swapchain is 32-bit, as the game should see it)
++      pMode->bitsPerPixel   = 32;
++      if (pMode->width < pMode->height)
++        std::swap(pMode->width, pMode->height);
++#endif
+       pMode->interlaced     = false;
+     }
+   public:
+diff --git a/src/wsi/sdl3/wsi_platform_sdl3_funcs.h b/src/wsi/sdl3/wsi_platform_sdl3_funcs.h
+index 7115423d..236ac65f 100644
+--- a/src/wsi/sdl3/wsi_platform_sdl3_funcs.h
++++ b/src/wsi/sdl3/wsi_platform_sdl3_funcs.h
+@@ -17,6 +17,8 @@ SDL_PROC(char const* const*, SDL_Vulkan_GetInstanceExtensions, (Uint32*))
+ SDL_PROC(bool, SDL_Vulkan_CreateSurface, (SDL_Window*, VkInstance, const VkAllocationCallbacks*, VkSurfaceKHR*))
+ SDL_PROC(bool, SDL_Vulkan_LoadLibrary, (const char*))
+ SDL_PROC(void, SDL_free, (void*))
++SDL_PROC(SDL_PropertiesID, SDL_GetWindowProperties, (SDL_Window*))
++SDL_PROC(void*, SDL_GetPointerProperty, (SDL_PropertiesID, const char*, void*))
+ SDL_PROC(bool, SDL_InitSubSystem, (SDL_InitFlags))
+ SDL_PROC(void, SDL_QuitSubSystem, (SDL_InitFlags))
+ #undef SDL_PROC
+diff --git a/src/wsi/sdl3/wsi_window_sdl3.cpp b/src/wsi/sdl3/wsi_window_sdl3.cpp
+index 9891857b..e7daaa0c 100644
+--- a/src/wsi/sdl3/wsi_window_sdl3.cpp
++++ b/src/wsi/sdl3/wsi_window_sdl3.cpp
+@@ -40,6 +40,10 @@ namespace dxvk::wsi {
+           uint32_t         Height) {
+     SDL_Window* window = fromHwnd(hWindow);
+ 
++#ifdef __ANDROID__
++    return; // (the screen's size; the back buffer is scaled to it)
++#endif
++
+     if (!SDL_SetWindowSize(window, int32_t(Width), int32_t(Height)))
+       Logger::err(str::format("SDL3 WSI: SDL_SetWindowSize: ", SDL_GetError()));
+   }
+@@ -72,6 +76,11 @@ namespace dxvk::wsi {
+     if (!displayId)
+       return false;
+ 
++#ifdef __ANDROID__
++    // the window always fills the screen; it is neither moved nor given another mode
++    return true;
++#endif
++
+     SDL_Rect bounds = { };
+ 
+     if (!SDL_GetDisplayUsableBounds(displayId, &bounds)) {
+@@ -116,6 +125,10 @@ namespace dxvk::wsi {
+           bool             restoreCoordinates) {
+     SDL_Window* window = fromHwnd(hWindow);
+ 
++#ifdef __ANDROID__
++    return true;
++#endif
++
+     if (!SDL_SetWindowFullscreen(window, false)) {
+       Logger::err(str::format("SDL3 WSI: leaveFullscreenMode: SDL_SetWindowFullscreen: ", SDL_GetError()));
+       return false;
+@@ -168,6 +181,34 @@ namespace dxvk::wsi {
+           VkSurfaceKHR*             pSurface) {
+     SDL_Window* window = fromHwnd(hWindow);
+ 
++#ifdef __ANDROID__
++    // With the instance's own vkGetInstanceProcAddr: SDL would take vkCreateAndroidSurfaceKHR from
++    // the system's Vulkan library, which did not make this instance when the driver is a Turnip one
++    struct VkAndroidSurfaceCreateInfoKHR_ {
++      VkStructureType sType;
++      const void*     pNext;
++      VkFlags         flags;
++      void*           window;
++    };
++    typedef VkResult (VKAPI_PTR *PFN_CreateAndroidSurface)(VkInstance,
++      const VkAndroidSurfaceCreateInfoKHR_*, const VkAllocationCallbacks*, VkSurfaceKHR*);
++
++    void* nativeWindow = SDL_GetPointerProperty(SDL_GetWindowProperties(window),
++      SDL_PROP_WINDOW_ANDROID_WINDOW_POINTER, nullptr);
++    auto vkCreateAndroidSurface = reinterpret_cast<PFN_CreateAndroidSurface>(
++      pfnVkGetInstanceProcAddr(instance, "vkCreateAndroidSurfaceKHR"));
++
++    if (!nativeWindow || !vkCreateAndroidSurface) {
++      Logger::err(str::format("SDL3 WSI: no Android window (", nativeWindow, ") or no vkCreateAndroidSurfaceKHR"));
++      return VK_ERROR_INITIALIZATION_FAILED;
++    }
++
++    VkAndroidSurfaceCreateInfoKHR_ info = { };
++    info.sType  = VkStructureType(1000008000); // VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR
++    info.window = nativeWindow;
++    return vkCreateAndroidSurface(instance, &info, nullptr, pSurface);
++#endif
++
+     return SDL_Vulkan_CreateSurface(window, instance, nullptr, pSurface)
+       ? VK_SUCCESS : VK_ERROR_OUT_OF_HOST_MEMORY;
+   }

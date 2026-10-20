@@ -45,7 +45,10 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq cmake ninja-build zip unzip
+          sudo apt-get install -y -qq cmake ninja-build zip unzip glslang-tools pkg-config
+          # DXVK (the Vulkan renderer) is built with Meson
+          pipx install meson
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
 
       - name: Build Native Engine & Dependencies (ARM64)
         shell: bash
@@ -132,6 +135,12 @@ jobs:
             echo "::error::libGL.so (gl4es) is missing from APK!"
             exit 1
           fi
+          for lib in libdxvk_d3d9.so libXRenderD3D9.so; do
+            if ! unzip -l "$APK_PATH" | grep -q "$lib"; then
+              echo "::error::$lib (Vulkan renderer) is missing from APK!"
+              exit 1
+            fi
+          done
           echo "All critical native libraries successfully verified in APK!"
 
       - name: Name the APK

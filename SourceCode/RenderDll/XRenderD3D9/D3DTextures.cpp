@@ -5564,6 +5564,7 @@ void CD3D9TexMan::GenerateFlareMap()
 #define NOISE_MIP_LEVELS 1
 
 static float s_Noise[NOISE_DIMENSION][NOISE_DIMENSION][NOISE_DIMENSION];
+#define drand48 D3D9_drand48 // (Bionic declares one)
 static double drand48(void)
 {
    double dVal;

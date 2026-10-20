@@ -54,6 +54,12 @@ public class LauncherActivity extends Activity {
     public static final String KEY_GAME_PATH = "game_path";
     // Zink (Mesa's OpenGL on Vulkan, through OSMesa) instead of GL4ES; experimental, off by default
     public static final String KEY_USE_ZINK = "renderer_zink";
+    /** The renderer, one of RENDERER_* (before it, KEY_USE_ZINK chose between the first two). */
+    public static final String KEY_RENDERER = "renderer";
+    public static final int RENDERER_GL4ES = 0;
+    public static final int RENDERER_ZINK = 1;
+    /** The game's Direct3D 9 renderer, drawn on Vulkan by DXVK. */
+    public static final int RENDERER_DXVK = 2;
     public static final String KEY_RES_MODE = "resolution_mode";
     public static final String KEY_FOV = "game_fov";
     public static final String KEY_DEVMODE = "devmode";
@@ -87,7 +93,7 @@ public class LauncherActivity extends Activity {
     private Spinner spinnerDrivers;
     private Button btnDeleteDriver;
     private Switch switchGpuTurbo;
-    private Switch switchUseZink;
+    private Spinner spinnerRenderer;
     private Spinner spinnerResolution;
     private Spinner spinnerVideoFit;
     private Spinner spinnerGfxCompat;
@@ -374,7 +380,7 @@ public class LauncherActivity extends Activity {
         spinnerDrivers = findViewById(R.id.spinner_drivers);
         btnDeleteDriver = findViewById(R.id.btn_delete_driver);
         switchGpuTurbo = findViewById(R.id.switch_gpu_turbo);
-        switchUseZink = findViewById(R.id.switch_use_zink);
+        spinnerRenderer = findViewById(R.id.spinner_renderer);
         spinnerResolution = findViewById(R.id.spinner_resolution);
         spinnerVideoFit = findViewById(R.id.spinner_video_fit);
         spinnerGfxCompat = findViewById(R.id.spinner_gfx_compat);
@@ -390,6 +396,15 @@ public class LauncherActivity extends Activity {
         switchAutoLaunch = findViewById(R.id.switch_auto_launch);
         switchAutoHidePad = findViewById(R.id.switch_auto_hide_pad);
         btnResumeGame = findViewById(R.id.btn_resume_game);
+
+        // Renderer, in the order of RENDERER_*
+        String[] rendererOptions = new String[]{
+                getString(R.string.renderer_gl4es),
+                getString(R.string.renderer_zink),
+                getString(R.string.renderer_dxvk)
+        };
+        spinnerRenderer.setAdapter(new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_dropdown_item, rendererOptions));
 
         // Resolution options
         String[] resOptions = new String[]{
@@ -563,6 +578,13 @@ public class LauncherActivity extends Activity {
         btnDeleteDriver.setEnabled(!selected.isSystem());
     }
 
+    /** The chosen renderer (RENDERER_*), from KEY_USE_ZINK when it was saved before KEY_RENDERER existed. */
+    public static int getRenderer(SharedPreferences prefs) {
+        if (prefs.contains(KEY_RENDERER))
+            return prefs.getInt(KEY_RENDERER, RENDERER_GL4ES);
+        return prefs.getBoolean(KEY_USE_ZINK, false) ? RENDERER_ZINK : RENDERER_GL4ES;
+    }
+
     private void loadPreferences() {
         SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
 
@@ -572,7 +594,7 @@ public class LauncherActivity extends Activity {
         editGamePath.setText(path);
         validateGamePath(path);
 
-        switchUseZink.setChecked(prefs.getBoolean(KEY_USE_ZINK, false));
+        spinnerRenderer.setSelection(getRenderer(prefs));
         spinnerResolution.setSelection(prefs.getInt(KEY_RES_MODE, 0));
         spinnerVideoFit.setSelection(prefs.getInt(KEY_VIDEO_FIT, 0));
         spinnerGfxCompat.setSelection(prefs.getInt(KEY_GFX_COMPAT, 0));
@@ -602,7 +624,9 @@ public class LauncherActivity extends Activity {
     private void savePreferences() {
         SharedPreferences.Editor editor = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit();
         editor.putString(KEY_GAME_PATH, editGamePath.getText().toString().trim());
-        editor.putBoolean(KEY_USE_ZINK, switchUseZink.isChecked());
+        int renderer = spinnerRenderer.getSelectedItemPosition();
+        editor.putInt(KEY_RENDERER, renderer);
+        editor.putBoolean(KEY_USE_ZINK, renderer == RENDERER_ZINK);
         editor.putInt(KEY_RES_MODE, spinnerResolution.getSelectedItemPosition());
         editor.putInt(KEY_VIDEO_FIT, spinnerVideoFit.getSelectedItemPosition());
         editor.putInt(KEY_GFX_COMPAT, spinnerGfxCompat.getSelectedItemPosition());
@@ -757,7 +781,38 @@ public class LauncherActivity extends Activity {
                 .show();
     }
 
-    private static final String SHADERS_URL = "https://rohitcodes.fyi/nearchuckle/files/shadercache/GL_Shaders_20260517.pak";
+    private static final String SHADERS_BASE_URL = "https://rohitcodes.fyi/nearchuckle/files/shadercache/";
+    /** The OpenGL renderer's compiled shaders (GL4ES, Zink). */
+    private static final String GL_SHADERS_PACK = "GL_Shaders_20260517.pak";
+    /**
+     * The Direct3D 9 renderer's compiled shaders (Vulkan through DXVK): it cannot compile them on
+     * Android, they were compiled on Windows. The three packs complete each other (shader models
+     * 1.1, 2.0 and 3.0); the files they share are the same.
+     */
+    private static final String[] D3D9_SHADERS_PACKS = {
+            "D3D9_Shaders_SM11_20260517.pak",
+            "D3D9_Shaders_SM20_20260203.pak",
+            "D3D9_Shaders_SM30.pak",
+    };
+
+    /** The shader packs of FCData in gamePath that are missing (D3D9 ones only when d3d9). */
+    static List<String> missingShaderPacks(String gamePath, boolean d3d9) {
+        List<String> missing = new ArrayList<>();
+        File fcData = new File(gamePath, "FCData");
+        List<String> packs = new ArrayList<>();
+        if (d3d9) {
+            java.util.Collections.addAll(packs, D3D9_SHADERS_PACKS);
+        } else {
+            packs.add(GL_SHADERS_PACK);
+        }
+        for (String pack : packs) {
+            File f = new File(fcData, pack);
+            if (!f.exists() || f.length() <= 1024) {
+                missing.add(pack);
+            }
+        }
+        return missing;
+    }
 
     private void downloadShadersPack() {
         String path = editGamePath.getText().toString().trim();
@@ -773,88 +828,149 @@ public class LauncherActivity extends Activity {
 
         File fcData = new File(gameDir, "FCData");
         if (!fcData.exists()) {
+            //noinspection ResultOfMethodCallIgnored
             fcData.mkdirs();
         }
-        File targetPak = new File(fcData, "GL_Shaders_20260517.pak");
-        if (targetPak.exists() && targetPak.length() > 1024) {
+        List<String> all = new ArrayList<>();
+        all.add(GL_SHADERS_PACK);
+        java.util.Collections.addAll(all, D3D9_SHADERS_PACKS);
+        List<String> missing = new ArrayList<>(missingShaderPacks(path, false));
+        missing.addAll(missingShaderPacks(path, true));
+        if (missing.isEmpty()) {
             new AlertDialog.Builder(this)
                     .setTitle(R.string.btn_download_shaders)
-                    .setMessage(getString(R.string.dialog_shaders_exists_prompt, (int) (targetPak.length() / 1024)))
-                    .setPositiveButton(R.string.yes, (dialog, which) -> startShaderDownload(targetPak))
+                    .setMessage(R.string.dialog_shaders_exists_prompt)
+                    .setPositiveButton(R.string.yes, (dialog, which) -> startShaderDownload(fcData, all, null))
                     .setNegativeButton(R.string.no, null)
                     .show();
         } else {
-            startShaderDownload(targetPak);
+            startShaderDownload(fcData, missing, null);
         }
     }
 
-    private void startShaderDownload(File targetFile) {
+    /** Downloads the packs into fcData, one after the other; then runs done (on success). */
+    private void startShaderDownload(File fcData, List<String> packs, Runnable done) {
         android.app.ProgressDialog progress = new android.app.ProgressDialog(this);
         progress.setTitle(R.string.btn_download_shaders);
         progress.setMessage(getString(R.string.dialog_shaders_downloading));
         progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
-        progress.setMax(100);
+        progress.setMax(100 * packs.size());
         progress.setCancelable(false);
         progress.show();
 
         new Thread(() -> {
-            java.io.InputStream in = null;
-            java.io.OutputStream out = null;
-            java.net.HttpURLConnection conn = null;
-            try {
-                java.net.URL url = new java.net.URL(SHADERS_URL);
-                conn = (java.net.HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(30000);
-                conn.connect();
-
-                if (conn.getResponseCode() != java.net.HttpURLConnection.HTTP_OK) {
-                    throw new java.io.IOException("HTTP " + conn.getResponseCode() + " " + conn.getResponseMessage());
+            String failure = null;
+            for (int i = 0; i < packs.size() && failure == null; i++) {
+                final int base = 100 * i;
+                File target = new File(fcData, packs.get(i));
+                // written beside, then renamed: a broken download never leaves a broken pack
+                File part = new File(fcData, packs.get(i) + ".part");
+                try {
+                    downloadFile(SHADERS_BASE_URL + packs.get(i), part,
+                            pct -> runOnUiThread(() -> progress.setProgress(base + pct)));
+                    //noinspection ResultOfMethodCallIgnored
+                    target.delete();
+                    if (!part.renameTo(target)) {
+                        throw new java.io.IOException("rename " + part + " -> " + target);
+                    }
+                } catch (Exception e) {
+                    //noinspection ResultOfMethodCallIgnored
+                    part.delete();
+                    failure = packs.get(i) + ": " + e.getMessage();
                 }
+            }
+            final String error = failure;
+            runOnUiThread(() -> {
+                progress.dismiss();
+                if (error != null) {
+                    new AlertDialog.Builder(this)
+                            .setTitle(R.string.error_title)
+                            .setMessage(getString(R.string.dialog_shaders_failed) + error)
+                            .setPositiveButton(R.string.ok, null)
+                            .show();
+                } else if (done != null) {
+                    done.run();
+                } else {
+                    new AlertDialog.Builder(this)
+                            .setTitle(R.string.dialog_shaders_downloaded_title)
+                            .setMessage(R.string.dialog_shaders_success)
+                            .setPositiveButton(R.string.ok, null)
+                            .show();
+                }
+            });
+        }).start();
+    }
 
-                int fileLength = conn.getContentLength();
-                in = conn.getInputStream();
-                out = new java.io.FileOutputStream(targetFile);
+    private interface ProgressListener {
+        void onProgress(int percent);
+    }
 
+    private static void downloadFile(String address, File target, ProgressListener listener) throws java.io.IOException {
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(address).openConnection();
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(30000);
+        try {
+            conn.connect();
+            if (conn.getResponseCode() != java.net.HttpURLConnection.HTTP_OK) {
+                throw new java.io.IOException("HTTP " + conn.getResponseCode() + " " + conn.getResponseMessage());
+            }
+            int fileLength = conn.getContentLength();
+            try (java.io.InputStream in = conn.getInputStream();
+                 java.io.OutputStream out = new java.io.FileOutputStream(target)) {
                 byte[] buffer = new byte[8192];
                 long total = 0;
                 int count;
                 while ((count = in.read(buffer)) != -1) {
                     total += count;
                     if (fileLength > 0) {
-                        int pct = (int) (total * 100 / fileLength);
-                        runOnUiThread(() -> progress.setProgress(pct));
+                        listener.onProgress((int) (total * 100 / fileLength));
                     }
                     out.write(buffer, 0, count);
                 }
                 out.flush();
-
-                runOnUiThread(() -> {
-                    progress.dismiss();
-                    Toast.makeText(this, R.string.dialog_shaders_success, Toast.LENGTH_LONG).show();
-                    new AlertDialog.Builder(this)
-                            .setTitle(R.string.dialog_shaders_downloaded_title)
-                            .setMessage(R.string.dialog_shaders_success)
-                            .setPositiveButton(R.string.ok, null)
-                            .show();
-                });
-            } catch (Exception e) {
-                targetFile.delete();
-                runOnUiThread(() -> {
-                    progress.dismiss();
-                    new AlertDialog.Builder(this)
-                            .setTitle(R.string.error_title)
-                            .setMessage(getString(R.string.dialog_shaders_failed) + e.getMessage())
-                            .setPositiveButton(R.string.ok, null)
-                            .show();
-                });
-            } finally {
-                try { if (out != null) out.close(); } catch (Exception ignored) {}
-                try { if (in != null) in.close(); } catch (Exception ignored) {}
-                if (conn != null) conn.disconnect();
             }
-        }).start();
+        } finally {
+            conn.disconnect();
+        }
     }
+
+    /**
+     * Vulkan (DXVK) needs a Turnip driver (the system one lacks the DXT textures DXVK requires) and
+     * the Direct3D 9 shader packs. Says what is missing and offers to fix it; true when all is there.
+     */
+    private boolean checkDxvkReady(String gamePath) {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        if (getRenderer(prefs) != RENDERER_DXVK) {
+            return true;
+        }
+        List<String> missing = missingShaderPacks(gamePath, true);
+        if (!missing.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.dialog_dxvk_shaders_title)
+                    .setMessage(R.string.dialog_dxvk_shaders_msg)
+                    .setPositiveButton(R.string.btn_download, (dialog, which) ->
+                            startShaderDownload(new File(gamePath, "FCData"), missing, this::launchGame))
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+            return false;
+        }
+        if (TurnipDriverManager.getSelectedDriver(this).isSystem() && !dxvkSystemDriverAccepted) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.dialog_dxvk_driver_title)
+                    .setMessage(R.string.dialog_dxvk_driver_msg)
+                    .setPositiveButton(R.string.btn_launch_anyway, (dialog, which) -> {
+                        dxvkSystemDriverAccepted = true;
+                        launchGame();
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+            return false;
+        }
+        return true;
+    }
+
+    /** The player chose to start DXVK on the system driver anyway (until the launcher closes). */
+    private boolean dxvkSystemDriverAccepted;
 
     // ---------------------------------------------------------------------------------------------
     // Launcher self-update (new APK version notification)
@@ -1245,6 +1361,9 @@ public class LauncherActivity extends Activity {
                     .setMessage(getString(R.string.dialog_folder_not_found_msg, gamePath))
                     .setPositiveButton(R.string.ok, null)
                     .show();
+            return;
+        }
+        if (!checkDxvkReady(gamePath)) {
             return;
         }
 

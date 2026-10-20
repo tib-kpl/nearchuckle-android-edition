@@ -220,7 +220,18 @@ if [ ! -f "$DEPS_PREFIX/lib/libGL.so" ]; then
     fi
 fi
 
-# 6. Build NearChuckle Engine
+# 6. Build DXVK (Direct3D 9 on Vulkan) for the XRenderD3D9 renderer
+DXVK_ARGS=()
+if [ "$ABI" = "arm64-v8a" ] || [ "$ABI" = "x86_64" ]; then
+    echo "--> Building DXVK for $ABI..."
+    bash "$DIR/build_dxvk_android.sh" "$NDK_PATH" "$ABI" "$DEPS_PREFIX" "$SRC_CACHE"
+    DXVK_ARGS=(
+        -DDXVK_INC_PATH="$SRC_CACHE/dxvk-v2.7.1/include/native/windows"
+        -DDXVK_LIB_PATH="$DEPS_PREFIX/lib"
+    )
+fi
+
+# 7. Build NearChuckle Engine
 echo "=== STEP: CMAKE CONFIGURE ENGINE ==="
 BUILD_DIR="$ROOT_DIR/build_android/$ABI"
 mkdir -p "$BUILD_DIR"
@@ -237,6 +248,7 @@ cmake -B "$BUILD_DIR" -S "$ROOT_DIR" \
     -DCMAKE_EXE_LINKER_FLAGS="-L$DEPS_PREFIX/lib -Wl,--unresolved-symbols=ignore-all -Wl,--no-fatal-warnings" \
     -DDISABLE_CG=ON \
     -DDISABLE_FFMPEG=ON \
+    "${DXVK_ARGS[@]}" \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 
 echo "=== STEP: CMAKE BUILD ENGINE ==="

@@ -21,8 +21,11 @@
 
     <!-- Graphics Section -->
     <string name="section_graphics">Graphismes &amp; rendu</string>
-    <string name="switch_use_zink">Rendu Mesa Zink (OpenGL sur Vulkan, expérimental)</string>
-    <string name="desc_use_zink">Désactivé : GL4ES (OpenGL sur OpenGL ES). Activé : Mesa dessine le jeu sur Vulkan, avec le pilote GPU choisi plus bas (système ou Turnip). Le fichier renderer.txt du dossier du jeu indique ce qui a été utilisé.</string>
+    <string name="label_renderer">Rendu</string>
+    <string name="renderer_gl4es">GL4ES (OpenGL sur OpenGL ES)</string>
+    <string name="renderer_zink">Mesa Zink (OpenGL sur Vulkan)</string>
+    <string name="renderer_dxvk">Vulkan : Direct3D 9 via DXVK (recommandé, avec Turnip)</string>
+    <string name="desc_renderer">Vulkan (DXVK) dessine le jeu avec son rendu Direct3D 9 du PC, l\'image la plus fidèle. Il faut un pilote Turnip (choisi plus haut) et les shaders Direct3D 9 (bouton de téléchargement des shaders). GL4ES et Zink utilisent le rendu OpenGL. Le fichier renderer.txt du dossier du jeu indique ce qui a été utilisé.</string>
     <string name="label_resolution">Résolution de l\'écran :</string>
     <string name="label_fov">Champ de vision (FOV) : %d°</string>
     <string name="switch_devmode">Mode développeur (-DEVMODE)</string>
@@ -90,13 +93,13 @@
     <string name="toast_driver_removed">Pilote supprimé</string>
 
     <!-- Shaders Download -->
-    <string name="btn_download_shaders">Télécharger les shaders GL (cache de shaders)</string>
-    <string name="desc_download_shaders">Télécharge le cache de shaders OpenGL (GL_Shaders_20260517.pak) pour corriger les défauts graphiques</string>
-    <string name="dialog_shaders_downloading">Téléchargement des shaders GL…</string>
-    <string name="dialog_shaders_success">Shaders GL téléchargés et installés dans FCData !</string>
+    <string name="btn_download_shaders">Télécharger les shaders (OpenGL et Direct3D 9)</string>
+    <string name="desc_download_shaders">Les shaders compilés des deux rendus, du projet NearChuckle : GL_Shaders_20260517.pak pour OpenGL, les trois paquets D3D9_Shaders pour Vulkan (DXVK), dans FCData</string>
+    <string name="dialog_shaders_downloading">Téléchargement des shaders…</string>
+    <string name="dialog_shaders_success">Les shaders sont téléchargés et installés dans FCData !</string>
     <string name="dialog_shaders_failed">Erreur lors du téléchargement des shaders : </string>
     <string name="dialog_shaders_downloaded_title">Shaders téléchargés</string>
-    <string name="dialog_shaders_exists_prompt">Le fichier de shaders existe déjà (%d Ko). Le télécharger et le remplacer ?</string>
+    <string name="dialog_shaders_exists_prompt">Tous les paquets de shaders sont déjà là. Les télécharger et les remplacer ?</string>
     <string name="toast_specify_game_path_first">Indiquez d\'abord le dossier du jeu Far Cry !</string>
     <string name="error_no_game_folder">Aucun dossier de jeu</string>
 
@@ -204,4 +207,10 @@
     <string name="dialog_reset_game_settings">Les réglages enregistrés par le menu Options du jeu sont supprimés : le prochain lancement utilisera les réglages par défaut.</string>
     <string name="toast_game_settings_reset">Réglages du jeu réinitialisés</string>
     <string name="toast_game_settings_not_reset">Impossible de supprimer android_settings.cfg</string>
+    <string name="dialog_dxvk_shaders_title">Shaders Direct3D 9 manquants</string>
+    <string name="dialog_dxvk_shaders_msg">Le rendu Vulkan (DXVK) a besoin des shaders Direct3D 9 compilés sur PC (environ 2,5 Mo, trois paquets dans FCData). Les télécharger maintenant ?</string>
+    <string name="btn_download">Télécharger</string>
+    <string name="dialog_dxvk_driver_title">Pas de pilote Turnip</string>
+    <string name="dialog_dxvk_driver_msg">Le rendu Vulkan (DXVK) a besoin d\'un pilote Turnip : le pilote Vulkan d\'origine de l\'appareil n\'a pas des fonctions que DXVK exige (textures DXT), et le jeu ne démarrerait pas. Installez et choisissez un pilote Turnip plus haut, ou lancez quand même.</string>
+    <string name="btn_launch_anyway">Lancer quand même</string>
 </resources>

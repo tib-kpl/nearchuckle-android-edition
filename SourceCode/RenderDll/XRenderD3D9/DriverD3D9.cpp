@@ -3981,6 +3981,9 @@ void CD3D9Renderer::UpdateTextureInVideoMemory(uint tnum, unsigned char *newdata
   else
   if (eTFSrc==eTF_4444)
     srcformat = D3DFMT_A4R4G4B4;
+  else
+  if (eTFSrc==eTF_RGBA)
+    srcformat = D3DFMT_A8B8G8R8; // (the videos' frames: R, G, B, A bytes)
 
   if(srcformat==D3DFMT_UNKNOWN)
     assert(0);
@@ -4009,6 +4012,29 @@ void CD3D9Renderer::UpdateTextureInVideoMemory(uint tnum, unsigned char *newdata
           for(int y=0; y<h; y++)
           {
             cryMemcpy(&p[y*lr.Pitch], &newdata[y*w*4], w*4);
+          }
+          pSurf->UnlockRect();
+        }
+      }
+      else
+      if(eTFSrc==eTF_RGBA && (desc.Format==D3DFMT_A8R8G8B8 || desc.Format==D3DFMT_X8R8G8B8))
+      {
+        // R, G, B, A bytes into the texture's B, G, R, A
+        D3DLOCKED_RECT lr;
+        if(pSurf->LockRect(&lr, &rc, 0)==D3D_OK)
+        {
+          byte * p = (byte*) lr.pBits;
+          for(int y=0; y<h; y++)
+          {
+            const byte *src = &newdata[y*w*4];
+            byte *dst = &p[y*lr.Pitch];
+            for(int x=0; x<w; x++, src+=4, dst+=4)
+            {
+              dst[0] = src[2];
+              dst[1] = src[1];
+              dst[2] = src[0];
+              dst[3] = src[3];
+            }
           }
           pSurf->UnlockRect();
         }
@@ -4050,8 +4076,8 @@ void CD3D9Renderer::UpdateTextureInVideoMemory(uint tnum, unsigned char *newdata
         {
           HRESULT hr = D3DXLoadSurfaceFromMemory(pSurf, NULL, &rc, newdata, srcformat, nPitch, NULL, &rc, D3DX_FILTER_NONE, 0);
         }
-        SAFE_RELEASE(pSurf);
       }
+      SAFE_RELEASE(pSurf);
     }
   }
 }

@@ -65,13 +65,15 @@ public class GameActivity extends SDLActivity {
 
         String defaultPath = android.os.Environment.getExternalStorageDirectory().getAbsolutePath() + "/FarCry";
         String gamePath = prefs.getString(LauncherActivity.KEY_GAME_PATH, defaultPath);
-        boolean useZink = prefs.getBoolean(LauncherActivity.KEY_USE_ZINK, false);
+        int renderer = LauncherActivity.getRenderer(prefs);
+        boolean useZink = renderer == LauncherActivity.RENDERER_ZINK;
+        boolean useDxvk = renderer == LauncherActivity.RENDERER_DXVK;
         boolean turbo = TurnipDriverManager.isTurboEnabled(context);
         DriverInfo selectedDriver = TurnipDriverManager.getSelectedDriver(context);
 
         Log.i(TAG, "Initializing Far Cry Android Port...");
         Log.i(TAG, "Game Path: " + gamePath);
-        Log.i(TAG, "Renderer Mesa Zink: " + useZink);
+        Log.i(TAG, "Renderer: " + (useDxvk ? "Direct3D 9 on Vulkan (DXVK)" : useZink ? "Mesa Zink" : "GL4ES"));
         Log.i(TAG, "GPU Driver: " + (selectedDriver != null ? selectedDriver.getName() : "System Default"));
 
         // Clean any problematic system.cfg before native engine starts
@@ -133,6 +135,25 @@ public class GameActivity extends SDLActivity {
             }
         }
 
+        // 2b. The game's Direct3D 9 renderer (libXRenderD3D9.so) on DXVK: CrySystem reads FC_RENDERER
+        // (SystemInit.cpp), DXVK writes its log (FarCry_d3d9.log) in the game folder and reads an
+        // optional dxvk.conf there; its Vulkan driver is the one DriverHook opens (VULKAN_PTR)
+        try {
+            if (useDxvk) {
+                Os.setenv("FC_RENDERER", "d3d9", true);
+                Os.setenv("DXVK_LOG_PATH", gamePath, true);
+                Os.setenv("DXVK_LOG_LEVEL", "info", true);
+                Os.setenv("DXVK_CONFIG_FILE", new File(gamePath, "dxvk.conf").getAbsolutePath(), true);
+                Os.setenv("XDG_CACHE_HOME", getCacheDir().getAbsolutePath(), true);
+                writeRendererInfo(gamePath, "Vulkan: Direct3D 9 through DXVK, GPU driver: "
+                        + (selectedDriver != null ? selectedDriver.getName() : "system"));
+            } else {
+                Os.unsetenv("FC_RENDERER");
+            }
+        } catch (ErrnoException e) {
+            Log.e(TAG, "Failed setting DXVK environment variables", e);
+        }
+
         // Configure gl4es (desktop OpenGL 2.1 translation to GLES)
         try {
             Os.setenv("LIBGL_ES", "2", true);
@@ -153,7 +174,7 @@ public class GameActivity extends SDLActivity {
         } catch (Throwable t) {
             Log.w(TAG, "libc++_shared pre-load: " + t.getMessage());
         }
-        if (!useZink) {   // (with Zink, the OpenGL is Mesa's: GL4ES stays out)
+        if (!useZink && !useDxvk) {   // (with Zink, the OpenGL is Mesa's; DXVK draws with Vulkan)
             try {
                 System.loadLibrary("GL");
                 Log.i(TAG, "libGL.so (gl4es) pre-loaded successfully.");
@@ -173,6 +194,15 @@ public class GameActivity extends SDLActivity {
         super.loadLibraries();
     }
 
+    /** renderer.txt in the game folder: which renderer the game was started with. */
+    private static void writeRendererInfo(String gamePath, String text) {
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(gamePath, "renderer.txt"))) {
+            out.write(("renderer: " + text + "\n").getBytes("UTF-8"));
+        } catch (Exception e) {
+            Log.w(TAG, "could not write renderer.txt", e);
+        }
+    }
+
     @Override
     protected String[] getArguments() {
         SharedPreferences prefs = getSharedPreferences(LauncherActivity.PREFS_NAME, MODE_PRIVATE);
@@ -184,7 +214,8 @@ public class GameActivity extends SDLActivity {
         }
 
         // Renderer
-        args.add("\"r_Driver OpenGL\"");
+        boolean useDxvk = LauncherActivity.getRenderer(prefs) == LauncherActivity.RENDERER_DXVK;
+        args.add(useDxvk ? "\"r_Driver Direct3D9\"" : "\"r_Driver OpenGL\"");
 
         // FOV
         int fov = prefs.getInt(LauncherActivity.KEY_FOV, 90);

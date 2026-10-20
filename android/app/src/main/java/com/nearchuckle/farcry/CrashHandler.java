@@ -129,7 +129,7 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
         sb.append("----------------------------------------------------------------\n");
         SharedPreferences prefs = context.getSharedPreferences(LauncherActivity.PREFS_NAME, Context.MODE_PRIVATE);
         String gamePath = prefs.getString(LauncherActivity.KEY_GAME_PATH, "(not set)");
-        boolean useZink = prefs.getBoolean(LauncherActivity.KEY_USE_ZINK, false);
+        int renderer = LauncherActivity.getRenderer(prefs);
         boolean devMode = prefs.getBoolean(LauncherActivity.KEY_DEVMODE, false);
         int fov = prefs.getInt(LauncherActivity.KEY_FOV, 90);
         int resMode = prefs.getInt(LauncherActivity.KEY_RES_MODE, 0);
@@ -138,7 +138,12 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
         boolean turbo = TurnipDriverManager.isTurboEnabled(context);
 
         sb.append("Game Directory: ").append(gamePath).append("\n");
-        sb.append("Mesa Zink:      ").append(useZink ? "Enabled (OpenGL over Vulkan)" : "Disabled").append("\n");
+        String rendererName = "GL4ES (OpenGL on OpenGL ES)";
+        if (renderer == LauncherActivity.RENDERER_ZINK)
+            rendererName = "Mesa Zink (OpenGL over Vulkan)";
+        else if (renderer == LauncherActivity.RENDERER_DXVK)
+            rendererName = "Direct3D 9 through DXVK (Vulkan)";
+        sb.append("Renderer:       ").append(rendererName).append("\n");
         sb.append("GPU Driver:     ").append(selectedDriver != null ? selectedDriver.getName() : "System Default");
         sb.append(" (turbo=").append(turbo).append(")\n");
         sb.append("Resolution:     ").append(getResolutionDesc(resMode)).append("\n");

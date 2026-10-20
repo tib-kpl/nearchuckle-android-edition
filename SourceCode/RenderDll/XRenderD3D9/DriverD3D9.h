@@ -60,6 +60,9 @@ struct SDeviceInfo;
 
 #include "DynamicVB.h"
 #include "DynamicIB.h"
+#ifndef ASSERT
+#define ASSERT(x) assert(x)
+#endif
 #include "StaticVB.h"
 #include "StaticIB.h"
 #include "D3DTexture.h"
@@ -1762,10 +1765,10 @@ public:
 #endif
     m_pCurCubeTexture = NULL;
   }
-  STexPic *CD3D9TexMan::CreateTexture(int nWidth, int nHeight, D3DFORMAT d3dFMT, int d3dUsage, bool bMips, const char *szName);
+  STexPic *CreateTexture(int nWidth, int nHeight, D3DFORMAT d3dFMT, int d3dUsage, bool bMips, const char *szName);
 
   void D3DCompressTexture(int tgt, STexPicD3D *ti, int CubeSide);
-  LPDIRECT3DTEXTURE9 CD3D9TexMan::D3DCreateSrcTexture(STexPicD3D *ti, byte *src, D3DFORMAT srcFormat, int SizeSrc, int DXTSize);
+  LPDIRECT3DTEXTURE9 D3DCreateSrcTexture(STexPicD3D *ti, byte *src, D3DFORMAT srcFormat, int SizeSrc, int DXTSize);
   void D3DCreateVideoTexture(int tgt, byte *src, int wdt, int hgt, int depth, D3DFORMAT SrcFormat, D3DFORMAT DstFormat, STexPicD3D *ti, bool bMips, int CubeSide, PALETTEENTRY *pe, int DXTSize);
   void BuildMipsSub(byte* src, int wdt, int hgt);
   void ClearBuffer(int Width, int Height, bool bEnd, STexPic *pImage, int Side);

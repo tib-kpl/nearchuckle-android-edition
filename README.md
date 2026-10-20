@@ -27,6 +27,12 @@ Based on NearChuckle, with Android architecture inspired by [SCARaw/Android-Open
 - **Developer mode:** Quickly enable `-DEVMODE`.
 - **Custom arguments:** Enter any CryEngine console variables and command-line parameters.
 
+### 🌋 Vulkan renderer: Direct3D 9 through DXVK
+- The launcher's **Renderer** choice "Vulkan: Direct3D 9 through DXVK" runs the game's **PC Direct3D 9 renderer** (`libXRenderD3D9.so`), the one Far Cry was made for, on **DXVK 2.7.1** built natively for Android (`libdxvk_d3d9.so`): Direct3D 9 becomes Vulkan with no OpenGL translation in between, for the most faithful picture (water, HDR, shadows, bump mapping as on PC).
+- It needs a **Turnip driver** (the system Adreno driver lacks DXT textures and other features DXVK requires) and the **Direct3D 9 shaders compiled on PC** (`D3D9_Shaders_*.pak`, about 2.5 MB, downloaded by the launcher into `FCData`).
+- DXVK writes its log to `app_process64_d3d9.log` in the game folder and reads an optional `dxvk.conf` there (for example `dxvk.hud = fps` shows the frame rate).
+- The Android changes to DXVK (Vulkan driver opened by adrenotools, surface from the SDL window, display modes, no swapchain re-creation on rotation) are in `buildscripts/patches/dxvk_android.patch`.
+
 ### ⚡ Mesa Zink (OpenGL over Vulkan)
 - Full desktop OpenGL 2.1 / 3.x implementation on top of the modern **Vulkan** graphics API.
 - Removes the limits of mobile OpenGL ES, so all of Far Cry's shaders work correctly.

@@ -1025,7 +1025,7 @@ void CD3D9Renderer::EF_SetCameraInfo()
   m_RP.m_ObjFlags = FOB_TRANS_MASK;
 }
 #if defined(__GNUC__) || defined(__clang__)
-static Matrix44 sIdentityMatrix(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1) __attribute__((aligned(16)));
+static Matrix44 __attribute__((aligned(16))) sIdentityMatrix(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1);
 #else
 _declspec(align(16)) static Matrix44 sIdentityMatrix(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1);
 #endif
@@ -1512,7 +1512,7 @@ void CD3D9Renderer::EF_Eval_DeformVerts(TArray<SDeform>* Defs)
         break;
 
       default:
-        iLog->Log("Unknown deform type %d in Shader '%s'\n", df->m_eType, m_RP.m_pShader->m_Name);
+        iLog->Log("Unknown deform type %d in Shader '%s'\n", df->m_eType, m_RP.m_pShader->m_Name.c_str());
         break;
     }
   }
