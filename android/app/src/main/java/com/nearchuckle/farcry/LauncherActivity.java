@@ -1180,8 +1180,7 @@ public class LauncherActivity extends Activity {
             if (!dir.isDirectory() && !dir.mkdirs()) continue;
             volumes.add(dir);
             labels.add(getString(i == 0 ? R.string.app_folder_internal : R.string.app_folder_sd,
-                    Formatter.formatFileSize(this, dir.getUsableSpace())) + "
-" + dir.getAbsolutePath());
+                    Formatter.formatFileSize(this, dir.getUsableSpace())) + "\n" + dir.getAbsolutePath());
         }
         if (volumes.isEmpty()) {
             Toast.makeText(this, R.string.app_folder_none, Toast.LENGTH_LONG).show();
