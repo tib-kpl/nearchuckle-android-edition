@@ -8,6 +8,11 @@
     <string name="section_game_data">Far Cry Game Files</string>
     <string name="game_path_hint">Specify Far Cry game folder (FCData, Levels)</string>
     <string name="btn_select_folder">Select Folder</string>
+    <string name="btn_app_folder">App folder (internal / SD card)</string>
+    <string name="app_folder_title">Game files location</string>
+    <string name="app_folder_internal">Internal storage (%1$s free)</string>
+    <string name="app_folder_sd">SD card / USB drive (%1$s free)</string>
+    <string name="app_folder_none">No storage volume is available</string>
     <string name="status_files_found">✓ Far Cry game files found</string>
     <string name="status_files_missing">⚠ Game files not found. Specify correct folder</string>
     <string name="folder_not_exist">⚠ Folder doesn\'t exist</string>

@@ -8,6 +8,11 @@
     <string name="section_game_data">Файлы игры Far Cry</string>
     <string name="game_path_hint">Укажите папку с файлами Far Cry (FCData, Levels)</string>
     <string name="btn_select_folder">Выбрать папку</string>
+    <string name="btn_app_folder">Папка приложения (память / SD-карта)</string>
+    <string name="app_folder_title">Расположение файлов игры</string>
+    <string name="app_folder_internal">Внутренняя память (свободно %1$s)</string>
+    <string name="app_folder_sd">SD-карта или USB-накопитель (свободно %1$s)</string>
+    <string name="app_folder_none">Нет доступных накопителей</string>
     <string name="status_files_found">✓ Файлы Far Cry обнаружены</string>
     <string name="status_files_missing">⚠ Файлы игры не найдены. Укажите правильную папку</string>
     <string name="folder_not_exist">⚠ Папка не существует</string>

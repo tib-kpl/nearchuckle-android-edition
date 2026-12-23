@@ -17,6 +17,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.format.Formatter;
 import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -669,6 +670,7 @@ public class LauncherActivity extends Activity {
 
         // Folder browse button
         findViewById(R.id.btn_browse_folder).setOnClickListener(v -> showFolderPickerDialog());
+        findViewById(R.id.btn_app_folder).setOnClickListener(v -> showAppFolderDialog());
 
         // Driver selection
         spinnerDrivers.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
@@ -1161,6 +1163,36 @@ public class LauncherActivity extends Activity {
             tvGamePathStatus.setText(R.string.status_files_missing);
             tvGamePathStatus.setTextColor(getColor(R.color.status_orange));
         }
+    }
+
+    /**
+     * Lists the mounted app folders (Android/data/<package>/files) with their free space and puts
+     * the chosen one in the game path. Index 0 of getExternalFilesDirs is the internal storage,
+     * the others are SD cards or USB drives; the game path is saved and read like any other.
+     */
+    private void showAppFolderDialog() {
+        File[] dirs = getExternalFilesDirs(null);
+        final List<File> volumes = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; dirs != null && i < dirs.length; i++) {
+            File dir = dirs[i];
+            if (dir == null || !Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(dir))) continue;
+            if (!dir.isDirectory() && !dir.mkdirs()) continue;
+            volumes.add(dir);
+            labels.add(getString(i == 0 ? R.string.app_folder_internal : R.string.app_folder_sd,
+                    Formatter.formatFileSize(this, dir.getUsableSpace())) + "
+" + dir.getAbsolutePath());
+        }
+        if (volumes.isEmpty()) {
+            Toast.makeText(this, R.string.app_folder_none, Toast.LENGTH_LONG).show();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.app_folder_title)
+                .setItems(labels.toArray(new String[0]), (dialog, which) ->
+                        editGamePath.setText(volumes.get(which).getAbsolutePath()))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void showFolderPickerDialog() {

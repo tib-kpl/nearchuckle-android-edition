@@ -8,6 +8,11 @@
     <string name="section_game_data">Fichiers du jeu Far Cry</string>
     <string name="game_path_hint">Indiquez le dossier du jeu Far Cry (FCData, Levels)</string>
     <string name="btn_select_folder">Choisir le dossier</string>
+    <string name="btn_app_folder">Dossier de l'app (interne / carte SD)</string>
+    <string name="app_folder_title">Emplacement des fichiers du jeu</string>
+    <string name="app_folder_internal">Stockage interne (%1$s libres)</string>
+    <string name="app_folder_sd">Carte SD ou clé USB (%1$s libres)</string>
+    <string name="app_folder_none">Aucun volume de stockage disponible</string>
     <string name="status_files_found">✓ Fichiers du jeu Far Cry trouvés</string>
     <string name="status_files_missing">⚠ Fichiers du jeu introuvables. Indiquez le bon dossier</string>
     <string name="folder_not_exist">⚠ Le dossier n\'existe pas</string>
